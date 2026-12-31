@@ -1,5 +1,17 @@
 # Repository agent instructions
 
+## Protect the Mailflare config file
+
+`mailflare.config.json` is an installation's own config, not in Git here (the default is `DEFAULT_CONFIG` in `scripts/resolve-plugins-utils.mjs`; a file, when present, replaces it). Treat it as read-only in every agent task, including plugin installs, version bumps, and release work.
+
+- Preserve the user's local copy and any existing edits. Never edit, regenerate, reset, or overwrite the file, and leave its Git index flags alone.
+- Keep local config changes out of commits, patches, and pull requests. When staging, name the intended files explicitly and exclude `mailflare.config.json`.
+- If a task needs a config change, tell the user which setting needs their attention and leave the file untouched.
+
+## Releases: bump the package version
+
+When creating a new release, set `version` in `package.json` (and `package-lock.json`) to the release's version, and commit it before tagging. Tag `vX.Y.Z` must match version `X.Y.Z`.
+
 ## IMPORTANT: Never override a past decision without approval
 
 A past decision is any choice already made in this repository: behaviour, defaults, UI, architecture, schema, API contracts, dependencies, tooling or conventions. It can be recorded in code, comments, tests, docs, these instruction files, commit messages or merged PRs.
@@ -13,6 +25,10 @@ A past decision is any choice already made in this repository: behaviour, defaul
    `**Override past decision**: <what was decided before> (<PR or commit, if found>) → <what it is now, and why>`
 
    Never guess a reference: if no PR or commit is found, leave it out and say none was found.
+
+## Always check backward compatibility
+
+Every change must keep existing installs, data and released plugins working, unless the user asks otherwise. Before removing, renaming or changing something others may rely on (plugin SDK exports, APIs, stored settings, database columns, config), check who uses it, including published plugin releases. If it would break them, keep the old form working or stop and tell the user.
 
 ## Database schema changes: update every dialect
 
@@ -29,8 +45,8 @@ Raw SQL must also work on all three dialects; see "The database is D1 unless `DA
 
 ## Database backup and restore
 
-- Whenever a migration creates, renames, or removes a persisted table, update the backup and restore table lists in the same change, even if the feature is unrelated to backups. Review `BACKUP_TABLES` and `INTERNAL_TABLES` in `src/lib/backups/export.ts`, `BACKUP_TABLE_GROUPS` in `src/lib/backups/table-groups.ts`, and `DatabaseBackupTable` in `src/lib/backups/types.d.ts`.
-- Put every backed-up table in exactly one group. Keep `BACKUP_TABLES` in foreign-key dependency order so restore inserts parents before children and deletes them in reverse order. Exclude a table only when its contents are derived or internally managed, and document why.
+- Whenever a migration creates, renames, or removes a persisted table, update the backup and restore table lists in the same change, even if the feature is unrelated to backups. Review `RESTORE_ORDER` and `CORE_LATER_TABLES` in `src/lib/backups/tables.ts` (which builds `BACKUP_TABLES`), `INTERNAL_TABLES` in `src/lib/backups/export.ts`, the sections in `src/lib/backups/table-groups.ts`, and `DatabaseBackupTable` in `src/lib/backups/types.d.ts`.
+- Put every backed-up table in exactly one group. Keep `RESTORE_ORDER` in foreign-key dependency order so restore inserts parents before children and deletes them in reverse order. Exclude a table only when its contents are derived or internally managed, and document why.
 - When adding a table, check backup and restore behavior both before and after its migration is applied. Keep older full backup documents restorable.
 
 ## Design system

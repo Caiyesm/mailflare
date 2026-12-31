@@ -123,7 +123,7 @@ Browsers need HTTPS for push (localhost is the exception).
 
 1. From a source checkout, run `npm run push:keys` once.
 2. Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` address or your HTTPS URL). Keep the private key secret.
-3. Users turn on push under **Settings → Inbox → Notifications**.
+3. Users turn on push under **Settings → Notifications**.
 
 ## Email assistant (optional)
 
@@ -131,7 +131,7 @@ Set `AI_BASE_URL`, `AI_API_KEY` and `AI_MODEL`. Chat is then available. Automati
 
 - Turn off out-of-office replies before enabling auto-drafts for a mailbox.
 - Auto-draft work is retried after a restart. An AI failure never rejects incoming mail.
-- External AI tools connect to `/mcp` with a key from **Settings → API keys**; no AI model needed. See [Email assistant and MCP](email-assistant-and-mcp.md).
+- External AI tools connect to `/mcp` with a key from **Settings → Access → API keys**; no AI model needed. See [Email assistant and MCP](email-assistant-and-mcp.md).
 
 ## Update
 
@@ -182,7 +182,8 @@ Migrations run at startup. If one fails, the container exits; see the logs. To r
 | `SQLITE_SYNCHRONOUS` | unset | SQLite sync mode, `NORMAL` or `OFF`. |
 | `SQLITE_TEMP_STORE` | unset | Set to `memory` to keep SQLite temporary data in memory. |
 | `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_ENDPOINT` | unset | Backblaze B2 for files (all four), instead of `/data/blobs` ([storage](deployment.md#object-storage-r2-backblaze-b2-or-aws-s3)) |
-| `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | unset | AWS S3 for files; keys fall back to `AWS_*`. B2 wins if both are set. |
+| `COWORKINC_S3_BUCKET`, `COWORKINC_S3_REGION`, `COWORKINC_S3_ACCESS_KEY_ID`, `COWORKINC_S3_SECRET_ACCESS_KEY` | unset | S3 storage for files; AWS unless `COWORKINC_S3_PROVIDER` says otherwise (keys then fall back to `AWS_*`). B2 wins if both are set. |
+| `COWORKINC_S3_PROVIDER`, `COWORKINC_S3_ENDPOINT` | `aws`, unset | `backblaze`, `wasabi`, `digitalocean` or `custom` (needs the endpoint) ([storage](deployment.md#object-storage-r2-backblaze-b2-or-aws-s3)) |
 
 ### Mail
 
@@ -195,6 +196,9 @@ Migrations run at startup. If one fails, the container exits; see the logs. To r
 | `SMTP_TLS_KEY`, `SMTP_TLS_CERT` | unset | STARTTLS certificate |
 | `SMTP_URL` | unset | Outgoing relay |
 | `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` | `false` trusts self-signed relay certificates |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD` | unset | The per-domain SMTP service ([providers](providers.md#smtp-and-imap)) |
+| `IMAP_HOST`, `IMAP_PORT`, `IMAP_SECURITY`, `IMAP_USER`, `IMAP_PASSWORD`, `IMAP_MAILBOX` | unset | Receive a domain's mail from an IMAP mailbox ([providers](providers.md#smtp-and-imap)) |
+| `SYSTEM_EMAIL_FROM` | unset | Sender of password-reset mail. `CF_`, `RESEND_`, `SES_` or `SMTP_SYSTEM_EMAIL_FROM` overrides it for one service. |
 | `CF_ACCOUNT_ID`, `CF_TOKEN` | unset | Cloudflare sending, and DNS setup if the token allows |
 | `RESEND_API_KEY` | unset | Resend key; overrides one saved in the app |
 | `RESEND_BASE_URL` | `https://api.resend.com` | Use a Resend-compatible service |
@@ -203,6 +207,18 @@ Migrations run at startup. If one fails, the container exits; see the logs. To r
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | unset | Amazon SES; overrides saved credentials |
 | `INBOUND_WEBHOOK_SECRET` | unset | Enables `/api/inbound` for the relay |
 | `INBOUND_REQUIRE_SIGNED_HEADERS` | unset | `1` refuses old relays that do not sign headers with a timestamp (their requests can be replayed). Redeploy the relay first. |
+
+### Sign-in
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `COWORKINC_OIDC_ISSUER` | unset | OpenID Connect issuer URL, such as `https://tenant.auth0.com` (`https`, or `http` on `localhost`, `127.0.0.1` or `[::1]`; a bare host gets `https://`). Unset turns single sign-on off; a half-set or malformed configuration also turns it off, with a warning in the log. |
+| `COWORKINC_OIDC_CLIENT_ID`, `COWORKINC_OIDC_CLIENT_SECRET` | unset | Credentials of the client registered at the provider (both required) |
+| `COWORKINC_OIDC_LABEL` | `SSO` | Text on the sign-in button (at most 40 characters) |
+| `COWORKINC_OIDC_REQUIRED_CLAIMS` | unset | JSON object of claims an ID token must carry with exactly these values, such as `{"idp":"github"}` |
+| `COWORKINC_PASSWORD_LOGIN` | unset | `off` refuses password sign-in, step-up by password, password change and reset; passkeys and single sign-on still work. Keep a passkey first. |
+
+Setup steps are in [single sign-on](single-sign-on.md). `APP_URL` must be set for single sign-on: the redirect URI to register at the provider is `<APP_URL>/api/auth/oidc/callback`.
 
 ### Notifications and AI
 

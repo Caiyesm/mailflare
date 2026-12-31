@@ -2,7 +2,7 @@
 
 Paths are relative to the Mailflare folder. The types in `src/plugins/sdk/` (`types.d.ts`, `ui-types.d.ts`) are the full contract.
 
-Good examples to read in `packages/`:
+Good examples to read in `extensions/`:
 
 - `plugin-email-unified-inbox`: a saved choice per person, a settings page, a route
 - `plugin-email-tracking`: a composer button, a mark on list rows, a reader panel
@@ -10,8 +10,8 @@ Good examples to read in `packages/`:
 ## Name and folder
 
 - Id: lowercase letters, digits, hyphens; starts with a letter; 2 to 41 characters; never changes. Example: `email-slack-alerts`.
-- Folder: `packages/plugin-<id>/`. Run **`git init` in it first**. A folder without `.git` can be replaced by the build.
-- Add `LICENSE` and `.gitignore`. The README, tests and screenshot come later, in [finish.md](finish.md).
+- Folder: `extensions/plugin-<id>/`. Run **`git init` in it first**. A folder without `.git` counts as a download, and the build can rename or replace it.
+- Add `LICENSE` and `.gitignore`. The README, tests and any screenshots come later, in [finish.md](finish.md).
 
 ## package.json
 
@@ -31,19 +31,19 @@ Good examples to read in `packages/`:
 		"description": "One sentence an administrator understands.",
 		"kind": "feature",
 		"requires": { "app-email": "^1.0.0" },
-		"mailflare": ">=0.6.1",
-		"sdk": "^1.0.0",
+		"mailflare": ">=0.7.3",
+		"sdk": "^1.4.0",
 		"capabilities": ["storage"]
 	},
 	"dependencies": { "@mailflare/plugin-sdk": "*" },
 	"peerDependencies": { "react": "*" },
-	"license": "AGPL-3.0-only"
+	"license": "MIT"
 }
 ```
 
 - `kind` is `feature` for a plugin, `provider` for a video service, `app` for an app with its own page.
 - `mailflare` is `>=` the version in Mailflare's `package.json`. `sdk` is `^` the version in `src/plugins/sdk/package.json`.
-- `name` and `description` show in Admin → Plugins: write them for people.
+- `name` and `description` show in Admin → Updates: write them for people.
 - Leave out `"./ui"` if there is no screen part.
 - Other libraries go in `dependencies`; `react`, `next`, `zod` go in `peerDependencies` as `"*"`.
 
@@ -55,7 +55,7 @@ import { definePlugin } from "@mailflare/plugin-sdk";
 export default definePlugin({
 	id: "email-example",
 	version: "0.1.0",
-	mailflare: ">=0.6.1",
+	mailflare: ">=0.7.3",
 	name: "Example",
 	capabilities: ["storage"],
 });
@@ -71,7 +71,7 @@ Hooks and routes get `ctx`. Each part exists only if its capability is listed.
 | --- | --- | --- |
 | `storage` | `storage` | JSON records, 256 KiB each, included in backups |
 | `settings` | `settings` | `settingsSchema`. A `secret` field is encrypted only when the installation sets `PLUGIN_ENCRYPTION_KEY` |
-| `env` | `env` | `env: ["NAME"]` |
+| `env` | `env` | `env: ["COWORKINC_EXAMPLE_NAME"]` |
 | `http` | `http` | `allowedHosts: ["api.example.com"]` |
 | `messages` | `messages:read` | Sender, recipients, subject, status. Not the body |
 | `domains` | `domains:read` | |
@@ -79,6 +79,10 @@ Hooks and routes get `ctx`. Each part exists only if its capability is listed.
 | `realtime` | `realtime` | |
 
 Small data (a choice per person, a few hundred records) goes in `storage`. Do not create tables.
+
+## Environment variables
+
+Check Mailflare and the extension for a setting that already serves the same purpose. Reuse its exact name and existing setup. For example, use Mailflare's secret settings with the installation's existing encryption key instead of asking for a new key. Add a variable only if there is no suitable one or the person specifically asks for one. Give every new variable a `COWORKINC_` prefix.
 
 ## React to something (hooks)
 
@@ -98,10 +102,10 @@ Small data (a choice per person, a few hundred records) goes in `storage`. Do no
 export default definePlugin({
 	id: "email-example",
 	version: "0.1.0",
-	mailflare: ">=0.6.1",
+	mailflare: ">=0.7.3",
 	name: "Example alerts",
 	capabilities: ["messages:read", "queue", "http", "env", "storage"],
-	env: ["EXAMPLE_WEBHOOK_URL"],
+	env: ["COWORKINC_EXAMPLE_WEBHOOK_URL"],
 	allowedHosts: ["hooks.example.com"],
 	hooks: {
 		"message:afterReceive": {
@@ -113,7 +117,7 @@ export default definePlugin({
 		},
 		"queue:job": {
 			handler: async ({ job, payload }, ctx) => {
-				const url = ctx.env!.EXAMPLE_WEBHOOK_URL;
+				const url = ctx.env!.COWORKINC_EXAMPLE_WEBHOOK_URL;
 				if (job !== "alert" || !url) return;
 				const { messageId } = payload as { messageId: string };
 				const message = await ctx.messages!.get(messageId);
@@ -130,6 +134,12 @@ export default definePlugin({
 });
 ```
 
+## Plugin UI
+
+- Before building or editing UI, read the target screen and the nearest similar screens in the app. Match their layout, navigation, control placement, and interactions. For a new app, use the closest comparable Mailflare screen.
+- Read `src/design-system/DESIGN_SYSTEM.md` before adding a component. Use Mailflare's design-system components and tokens for the UI you add or edit. Import components from `@mailflare/plugin-sdk/ui` or the app's existing `@mailflare/plugin-sdk/host/design-system` entry point.
+- Replace raw controls in the UI you touch with the matching design-system components. No raw `<button>`, `<input>`, `<select>`, `<textarea>`, or hardcoded colours.
+
 ## Show something (screen slots)
 
 `src/ui.tsx` starts with `"use client"` and exports `definePluginUi({ id, slots })`.
@@ -144,7 +154,8 @@ export default definePlugin({
 | `settings.plugins` | its own page in Settings → Plugins, for every user. Also set `settings: { title, description }` |
 | `settings.compose` | Settings → Inbox → Compose |
 | `domains.detail` | a domain's card in the admin area |
-| `admin.page` | Admin → Plugins, for the administrator |
+| `admin.plugins` | its own admin page, for the primary administrator. Also set `settings: { title }` |
+| `admin.page` | Admin → Updates, for the administrator |
 
 ```tsx
 "use client";
@@ -159,8 +170,7 @@ export default definePluginUi({
 });
 ```
 
-- Use the components from `@mailflare/plugin-sdk/ui` and the colour tokens in `src/design-system/DESIGN_SYSTEM.md`. No raw `<button>`, `<input>`, `<select>`, `<textarea>`, no hardcoded colours.
-- Call your own routes with `apiFetch` from the same import.
+- Call your own routes with `apiFetch` from `@mailflare/plugin-sdk/ui`.
 - Show loading, empty and failed states. Label every control.
 - Texts go in `src/strings.json` as `{ "en": { ... } }`, read with `translate(strings, locale, key)`; `locale` comes from `useLanguage()`.
 
@@ -189,7 +199,7 @@ routes: [
 
 ## Tools for the chat assistant
 
-Add `registers: { tools: async () => [...] }` to `definePlugin`. Read `ToolEntry` in `src/plugins/sdk/types.d.ts` and `packages/plugin-app-contacts/src/tools/index.ts`.
+Add `registers: { tools: async () => [...] }` to `definePlugin`. Read `ToolEntry` in `src/plugins/sdk/types.d.ts` and `extensions/plugin-app-contacts/src/tools/index.ts`.
 
 - `inputSchema` is a `zod` object. `run` gets `{ env, user }` and the input. Limit every read to that user.
 - Write `description` as an instruction for the assistant.
@@ -217,22 +227,22 @@ In `package.json`:
 		"name": "Notes",
 		"description": "One sentence an administrator understands.",
 		"kind": "app",
-		"mailflare": ">=0.6.1",
-		"sdk": "^1.0.0",
+		"mailflare": ">=0.7.3",
+		"sdk": "^1.4.0",
 		"isolated": true,
 		"capabilities": ["storage"],
 		"app": { "href": "/notes", "menu": true, "order": 70, "routes": ["notes-api"] }
 	},
 	"dependencies": { "@mailflare/plugin-sdk": "*" },
 	"peerDependencies": { "react": "*" },
-	"license": "AGPL-3.0-only"
+	"license": "MIT"
 }
 ```
 
 - `name` is what the menu and the tab title show. Put the icon at `icon.png` in the package (or give `app.icon`).
 - `href` is the address. The app owns it and everything below it. Pick a plain word of its own. The build refuses an address Mailflare already uses (`/login`, `/settings`, `/admin`, `/api`, …) or another app has taken, and says which.
 - `exports["./pages"]` and `["./routes"]` are only needed if it has screens or its own API. `src/index.ts` is as above, with `definePlugin`.
-- `isolated: true` means it may only import the plugin SDK. For Mailflare's parts (the sign-in check, the header, buttons) use `@mailflare/plugin-sdk/host/<path>`, as `packages/plugin-app-launcher` does. The list of what exists is `src/plugins/sdk/host-surface.json`.
+- `isolated: true` means it may only import the plugin SDK. For Mailflare's parts (the sign-in check, the header, buttons) use `@mailflare/plugin-sdk/host/<path>`, as `extensions/plugin-app-launcher` does. The list of what exists is `src/plugins/sdk/host-surface.json`.
 
 `src/pages.tsx` starts with `"use client"`. It maps an address to a screen. The key is the address without its first slash:
 
@@ -251,8 +261,8 @@ export default { notes: Home, "notes/[id]": Note, layout: Frame };
 
 - `notes/[id]` is `/notes/5`; the value comes in as `params`. `notes/[...rest]` takes any depth.
 - `layout` wraps every screen. Put the sign-in check in it (`AuthGuard`; `mode="public"` for a page anyone may open). Without a `layout` the screens still need a signed-in account.
-- An address with no screen shows "not found". `settings` is not an address: it is the app's screen in Admin → System.
-- Use the design-system rules above. Show loading, empty and failed states.
+- An address with no screen shows "not found". `settings` is not an address: it is the app's screen in Admin → Updates.
+- Follow the [plugin UI guidance](#plugin-ui). Show loading, empty and failed states.
 
 `src/routes.ts` maps a path under `/api` to handlers. The path must be inside a folder listed in `app.routes`:
 
@@ -264,11 +274,11 @@ export default { "notes-api/items": items };
 
 `routes/items.ts` exports `GET`, `POST` … as normal handlers. Each one checks who is asking itself: `requireSessionUser(getEnv(), request)` (from `@mailflare/plugin-sdk/host/lib/api/auth` and `…/host/lib/cloudflare`) answers 401 when nobody is signed in. Limit every read to that account. A switched-off app answers 404 for you.
 
-Look at `packages/plugin-app-launcher` (a screen and a layout, no data) and `packages/plugin-app-drive` (screens and API). An app that keeps data in its own tables, or reacts to Mailflare events, needs more: read `docs/releasing-a-plugin.md` and `CLAUDE.md` ("Apps are plugins") first, and say what you could not test.
+Look at `extensions/plugin-app-launcher` (a screen and a layout, no data) and `extensions/plugin-app-drive` (screens and API). An app that keeps data in its own tables, or reacts to Mailflare events, needs more: read `docs/releasing-a-plugin.md` and `CLAUDE.md` ("Apps are plugins") first, and say what you could not test.
 
 ## Say what is missing
 
-When it needs settings, add `registers: { "setup.checks": [...] }`. Admin → System then shows what is missing and how to fix it. See `packages/plugin-email-smtp/src/index.ts`.
+When it needs settings, add `registers: { "setup.checks": [...] }`. Admin → Updates then shows what is missing and how to fix it. See `extensions/plugin-email-smtp/src/index.ts`.
 
 ## Safety
 
@@ -286,8 +296,9 @@ Plugins run inside Mailflare, next to private mail.
 In `mailflare.config.json`, under `plugins`:
 
 - the list has entries: add `"<id>": "0.1.0"`, the exact version from `package.json`, no owner in front
-- the list is empty or the file is missing: change nothing. Every plugin in `packages/` is built already
+- the list is empty: change nothing. Every plugin in `extensions/` is built already
+- the file is missing: the build uses `DEFAULT_CONFIG` (`scripts/resolve-plugins-utils.mjs`), so a new plugin is not built. Ask before creating the file, and start it from that list
 
-Everything in a build starts switched on. Admin → Plugins turns it off and on.
+Everything in a build starts switched on. Admin → Updates turns it off and on.
 
 Next: [finish.md](finish.md) (tests, checks, screenshot, README).

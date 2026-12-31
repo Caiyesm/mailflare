@@ -29,7 +29,7 @@ export async function describeInstallation(db: D1Database): Promise<CurrentInsta
 	} catch (error) {
 		if (!isMissingTableError(error)) throw error;
 	}
-	const apps: InstalledApp[] = catalog.available.filter((plugin) => plugin.kind === "app").map((plugin) => ({
+	const apps: InstalledApp[] = catalog.available.filter((plugin) => plugin.kind === "app" || plugin.tables?.length).map((plugin) => ({
 		id: plugin.id,
 		name: plugin.name,
 		version: plugin.version,
@@ -41,7 +41,7 @@ export async function describeInstallation(db: D1Database): Promise<CurrentInsta
 		oldNames: plugin.oldNames ?? [],
 	}));
 	const plugins = catalog.available.map((plugin) => ({ id: plugin.id, version: plugin.version, enabled: !off.has(plugin.id), oldNames: plugin.oldNames ?? [] }));
-	return { mailflare: catalog.coreVersion, apps, plugins, fingerprint: await sha256(JSON.stringify([catalog.coreVersion, apps.map((app) => [app.id, app.version, app.enabled, app.inBuild, app.present.length, app.migration]), plugins.map((plugin) => [plugin.id, plugin.enabled])])) };
+	return { mailflare: catalog.coreVersion, tables: [...existing, ...BACKUP_TABLES], apps, plugins, fingerprint: await sha256(JSON.stringify([catalog.coreVersion, apps.map((app) => [app.id, app.version, app.enabled, app.inBuild, app.present.length, app.migration]), plugins.map((plugin) => [plugin.id, plugin.enabled])])) };
 }
 
 /** Which of an app's stored files are missing from storage (a sample, up to FILE_CHECK_LIMIT keys). */
